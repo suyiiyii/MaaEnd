@@ -38,6 +38,7 @@
                 "ScrollbarRecognition",
                 "ScrollbarCompleteRecognition",
                 "SellProductCurrentBestOperator",
+                "SellProductCurrentGoods",
                 "SellProductCurrentOperatorUncached",
                 "SellProductOperatorCacheReady",
                 "SellProductOperatorListBottom",
@@ -47,7 +48,6 @@
                 "TrialOfSwordmancy.Recognize",
                 "TrialOfSwordmancy.RecognizeAband",
                 "TrialOfSwordmancy.RecognizeDeck",
-                "WeaponInventoryScanRecognition",
                 "SeizeDeliveryJobsFindTargetRecognition",
                 "SeizeDeliveryJobsScanTargetRecognition",
                 "autoEcoFarmCalculateSwipeTarget",
@@ -521,6 +521,20 @@
                 "required": [ "custom_recognition_param" ],
                 "properties": {
                     "custom_recognition_param": { "$ref": "./components/map_tracker.schema.json#/$defs/MapTrackerBigMapFindImageParam" }
+                }
+            }
+        },
+        {
+            "if": {
+                "type": "object",
+                "required": [ "custom_recognition" ],
+                "properties": { "custom_recognition": { "const": "SellProductCurrentGoods" } }
+            },
+            "then": {
+                "type": "object",
+                "required": [ "custom_recognition_param" ],
+                "properties": {
+                    "custom_recognition_param": { "$ref": "./components/sell_product.schema.json#/$defs/CurrentGoodsRecognitionParam" }
                 }
             }
         },

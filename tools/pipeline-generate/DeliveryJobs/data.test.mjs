@@ -6,7 +6,17 @@ import {fileURLToPath} from "node:url";
 
 import {parse} from "jsonc-parser";
 
-import {deliveryJobDepots, deliveryJobRegions} from "./model.mjs";
+import {DELIVERY_JOB_FILL_ITEM_PRIORITY_COUNT, deliveryJobDepots, deliveryJobRegions} from "./model.mjs";
+
+const AUTO_DELIVERY_CONTROLLERS = [
+    "Win32-Front",
+    "Linux-Wlroots",
+];
+
+const AUTO_DELIVERY_RECOGNIZE_NODES = [
+    "AutoDeliveryRecognizeDepot",
+    "AutoDeliveryRecognizeDestination",
+];
 
 function readJsonc(path) {
     return parse(readFileSync(path, "utf8"));
@@ -22,6 +32,10 @@ function readAdbPipeline(...segments) {
 
 function readGeneratedTask() {
     return readJsonc(new URL("../../../assets/tasks/DeliveryJobs.json", import.meta.url));
+}
+
+function readSeizeDeliveryJobsTask() {
+    return readJsonc(new URL("../../../assets/tasks/SeizeDeliveryJobs.json", import.meta.url));
 }
 
 function getDepotModeContext(task, depot) {
@@ -47,16 +61,63 @@ test("DeliveryJobs model has unique regions and depots", () => {
         deliveryJobRegions.flatMap((region) => region.Depots),
         deliveryJobDepots.map((depot) => depot.Id),
     );
+    assert.deepEqual(
+        deliveryJobRegions.map((region) => region.Id),
+        [
+            "ValleyIV",
+            "Wuling",
+        ],
+    );
+    assert.deepEqual(
+        deliveryJobDepots.map((depot) => depot.Id),
+        [
+            "OriginiumSciencePark",
+            "OriginLodespring",
+            "PowerPlateau",
+            "WulingCity",
+            "TestArea",
+        ],
+    );
+    const iconRecognitionItems = readJsonc(
+        new URL("../../../assets/data/IconRecognition/recognition_items.json", import.meta.url),
+    );
     for (const region of deliveryJobRegions) {
         assert.ok(region.Depots.length > 0, `${region.Id} must contain at least one depot`);
         assert.ok(region.FillItems.some((item) => item.Id === region.DefaultFillItem));
+        assert.ok(region.FillItems.length > 0, `${region.Id} must contain at least one fill item`);
         for (const item of region.FillItems) {
-            assert.ok(
-                existsSync(new URL(`../../../assets/resource/image/${item.Template}`, import.meta.url)),
-                `${region.Id} missing template ${item.Template}`,
-            );
+            const catalogEntry = iconRecognitionItems[item.ItemId];
+            assert.ok(catalogEntry, `${region.Id} item ${item.ItemId} missing from IconRecognition catalog`);
+            assert.equal(item.RecheckFilter, `${catalogEntry.storageKind}:${catalogEntry.categoryType}`);
+            assert.equal(item.Label, `$iconRecognition.name.${item.ItemId}`);
         }
     }
+    assert.deepEqual(
+        deliveryJobDepots.filter((depot) => depot.AutoDeliverySupported).map((depot) => depot.Id),
+        [
+            "OriginiumSciencePark",
+            "OriginLodespring",
+            "PowerPlateau",
+            "WulingCity",
+            "TestArea",
+        ],
+    );
+});
+
+test("DeliveryJobs offers transferable equipment components in Valley IV", () => {
+    const valleyIV = deliveryJobRegions.find((region) => region.Id === "ValleyIV");
+    assert.ok(valleyIV);
+    const itemIds = new Set(valleyIV.FillItems.map((item) => item.Id));
+    for (const itemId of [
+        "item_equip_script_4",
+        "item_equip_script_4_1",
+        "item_equip_script_4_2",
+        "item_equip_script_4_3",
+    ]) {
+        assert.ok(itemIds.has(itemId), `${itemId} must be available after transfer to Valley IV`);
+    }
+    assert.equal(itemIds.has("item_fertilize_1"), false);
+    assert.equal(itemIds.has("item_fertilize_2"), false);
 });
 
 test("DeliveryJobs generated region loops cover every depot in stable order", () => {
@@ -68,9 +129,25 @@ test("DeliveryJobs generated region loops cover every depot in stable order", ()
             "DeliveryJobsLoop",
             "[JumpBack]SceneEnterMenuRegionalDevelopment",
         ]);
+        assert.equal(pipeline[`DeliveryJobs${region.Id}Loop`].max_hit, undefined);
         assert.deepEqual(pipeline[`DeliveryJobsIn${region.Id}LocalDepotNode`].all_of, [
             "InLocalDepotNode",
             `DeliveryJobsCheckLocalDepotNode${region.Depots[0]}Text`,
+        ]);
+        assert.deepEqual(pipeline[`DeliveryJobsSelectPriorityItems${region.Id}`].next, [
+            "DeliveryJobsCargoFillToMax",
+        ]);
+    }
+});
+
+test("DeliveryJobs leaves locked depot handling to SceneManager", () => {
+    const corePipeline = readGeneratedPipeline("DeliveryJobs.json");
+    assert.equal(corePipeline.DeliveryJobsDepotLocked, undefined);
+
+    for (const region of deliveryJobRegions) {
+        const pipeline = readGeneratedPipeline("DeliveryJobs", "Region", `${region.Id}.json`);
+        assert.deepEqual(pipeline[`DeliveryJobs${region.Id}`].next, [
+            `DeliveryJobs${region.Id}Loop`,
         ]);
     }
 });
@@ -78,15 +155,17 @@ test("DeliveryJobs generated region loops cover every depot in stable order", ()
 test("DeliveryJobs generated depot nodes enter the shared transfer and cargo flows", () => {
     for (const depot of deliveryJobDepots) {
         const pipeline = readGeneratedPipeline("DeliveryJobs", "Depot", depot.RegionId, `${depot.Id}.json`);
+        assert.equal(pipeline[`DeliveryJobsEnter${depot.Id}DeliveryJob`].anchor, undefined);
         assert.deepEqual(pipeline[`DeliveryJobsEnter${depot.Id}DeliveryJob`].next, [
             "DeliveryJobsClickTransferJob",
         ]);
         assert.equal(pipeline[`DeliveryJobsEnter${depot.Id}DeliveryJob`].max_hit, 1);
         assert.equal(pipeline[`DeliveryJobsEnter${depot.Id}Cargo`].max_hit, 1);
         assert.deepEqual(pipeline[`DeliveryJobsEnter${depot.Id}Cargo`].anchor, {
-            DeliveryJobsSelectItemToFill: `DeliveryJobsSelectItemToFill${depot.RegionId}`,
+            DeliveryJobsSelectPriorityItems: `DeliveryJobsSelectPriorityItems${depot.RegionId}`,
             DeliveryJobsRedistributionBidAction: "DeliveryJobsRedistributionBidNextStep",
             DeliveryJobsOngoingDeliveryAction: "DeliveryJobsStopForOngoingDelivery",
+            DeliveryJobsAfterAcceptJob: "DeliveryJobsDeliverQuickly",
             DeliveryJobsGoToDepot: depot.DepotScene,
         });
         assert.deepEqual(pipeline[`DeliveryJobsEnter${depot.Id}Cargo`].next, [
@@ -98,6 +177,31 @@ test("DeliveryJobs generated depot nodes enter the shared transfer and cargo flo
         assert.deepEqual(pipeline[`DeliveryJobsEnter${depot.Id}PriceDeliveryJob`].next, [
             "DeliveryJobsClickTransferJob",
         ]);
+        assert.equal(pipeline[`DeliveryJobsEnter${depot.Id}PriceDeliveryJob`].anchor, undefined);
+        assert.equal(pipeline[`DeliveryJobsOpenOngoingAutoDelivery${depot.Id}`].recognition, undefined);
+        assert.equal(pipeline[`DeliveryJobsOpenOngoingAutoDelivery${depot.Id}`].action, undefined);
+        assert.deepEqual(pipeline[`DeliveryJobsOpenOngoingAutoDelivery${depot.Id}`].anchor, {
+            DeliveryJobsAfterViewCurrentJob: `DeliveryJobsAutoDelivery${depot.Id}`,
+        });
+        assert.deepEqual(pipeline[`DeliveryJobsOpenOngoingAutoDelivery${depot.Id}`].next, [
+            `DeliveryJobsReturnAndView${depot.Id}CurrentJob`,
+        ]);
+        assert.equal(pipeline[`DeliveryJobsStartAutoDelivery${depot.Id}`], undefined);
+        assert.equal(pipeline[`DeliveryJobsConfigureAutoDelivery${depot.Id}`], undefined);
+        assert.deepEqual(pipeline[`DeliveryJobsReturnAndView${depot.Id}CurrentJob`].custom_action_param.sub, [
+            depot.DepotScene,
+        ]);
+        assert.deepEqual(pipeline[`DeliveryJobsReturnAndView${depot.Id}CurrentJob`].next, [
+            `DeliveryJobsView${depot.Id}CurrentJob`,
+        ]);
+        assert.deepEqual(pipeline[`DeliveryJobsView${depot.Id}CurrentJob`].all_of, [
+            `DeliveryJobsCheckLocalDepotNode${depot.Id}Text`,
+            `DeliveryJobsCheck${depot.Id}DeliveryJob`,
+        ]);
+        assert.deepEqual(pipeline[`DeliveryJobsView${depot.Id}CurrentJob`].next, [
+            "[Anchor]DeliveryJobsAfterViewCurrentJob",
+        ]);
+        assert.equal(pipeline[`DeliveryJobsView${depot.Id}CurrentJob`].post_wait_freezes, undefined);
     }
 });
 
@@ -109,18 +213,12 @@ test("DeliveryJobs generated quote nodes compare the threshold and route the sel
             `DeliveryJobs${depot.Id}QuoteBelowMinimum`,
             "DeliveryJobsBidPriceRecognitionFailed",
         ]);
-        assert.deepEqual(
-            pipeline[`DeliveryJobs${depot.Id}QuoteAtLeastMinimum`].custom_recognition_param,
-            {
-                expression: "{DeliveryJobsSelectedBidPrice}>=119000",
-            },
-        );
-        assert.deepEqual(
-            pipeline[`DeliveryJobs${depot.Id}QuoteBelowMinimum`].custom_recognition_param,
-            {
-                expression: "{DeliveryJobsSelectedBidPrice}<119000",
-            },
-        );
+        assert.deepEqual(pipeline[`DeliveryJobs${depot.Id}QuoteAtLeastMinimum`].custom_recognition_param, {
+            expression: "{DeliveryJobsSelectedBidPrice}>=119000",
+        });
+        assert.deepEqual(pipeline[`DeliveryJobs${depot.Id}QuoteBelowMinimum`].custom_recognition_param, {
+            expression: "{DeliveryJobsSelectedBidPrice}<119000",
+        });
         assert.deepEqual(pipeline[`DeliveryJobs${depot.Id}QuoteAtLeastMinimum`].anchor, {
             DeliveryJobsQuoteAction: "DeliveryJobsQuoteTransferJob",
             DeliveryJobsGoToDepot: `DeliveryJobsReturnAndTransfer${depot.Id}`,
@@ -145,12 +243,113 @@ test("DeliveryJobs task registers region switches and the shared packing option"
     assert.deepEqual(task.task[0].option, [
         ...deliveryJobRegions.map((region) => region.Id),
         "PackCargoSelectItem",
+        "DeliveryJobsAutoDeliveryRiskAcknowledgement",
+        "DeliveryJobsAutoDeliveryPreferZipline",
     ]);
     assert.equal(task.option.DeliveryJobsAcceptJobOnly, undefined);
     assert.equal(task.option.DeliveryJobsPackCargoOnly, undefined);
 });
 
-test("DeliveryJobs task orders five independent modes for every depot", () => {
+test("SeizeDeliveryJobs applies the shared zipline preference to the fixed AutoDelivery recognizers", () => {
+    const task = readSeizeDeliveryJobsTask();
+    const walkCase = task.option.SeizeDeliveryJobsPostProcessing.cases.find((itemCase) => itemCase.name === "TeleWalk");
+    const fullyAutomaticCase = task.option.SeizeDeliveryJobsPostProcessing.cases.find(
+        (itemCase) => itemCase.name === "TeleWalkFetchDeliver",
+    );
+    assert.ok(walkCase.option.includes("SeizeDeliveryJobsPostDeparturePreferZipline"));
+    assert.ok(fullyAutomaticCase.option.includes("SeizeDeliveryJobsPostDeparturePreferZipline"));
+
+    const ziplineOption = task.option.SeizeDeliveryJobsPostDeparturePreferZipline;
+    assert.equal(ziplineOption.default_case, "No");
+    for (const [
+        index,
+        zip,
+    ] of [
+        false,
+        true,
+    ].entries()) {
+        const itemCase = ziplineOption.cases[index];
+        assert.deepEqual(Object.keys(itemCase.pipeline_override), AUTO_DELIVERY_RECOGNIZE_NODES);
+        for (const node of AUTO_DELIVERY_RECOGNIZE_NODES) {
+            assert.deepEqual(itemCase.pipeline_override[node].custom_action_param, {
+                zip,
+            });
+        }
+    }
+});
+
+test("DeliveryJobs packing item options inject IconRecognition item ids", () => {
+    const task = readGeneratedTask();
+    const enabledCase = task.option.PackCargoSelectItem.cases.find((itemCase) => itemCase.name === "Yes");
+    assert.deepEqual(
+        enabledCase.option,
+        deliveryJobRegions.map((region) => `FillItemPriorities${region.Id}`),
+    );
+    assert.deepEqual(enabledCase.pipeline_override.DeliveryJobsSelectTypeOfGoodsToPackNextStep.next, [
+        "[Anchor]DeliveryJobsSelectPriorityItems",
+    ]);
+
+    for (const region of deliveryJobRegions) {
+        const regionOption = task.option[`FillItemPriorities${region.Id}`];
+        assert.equal(regionOption.type, "switch");
+        assert.equal(regionOption.label, `$global.region.${region.Id}`);
+        assert.equal(regionOption.description, "$task.DeliveryJobs.FillItemPriorityRegionDescription");
+        assert.equal(regionOption.default_case, "Yes");
+        const regionEnabledCase = regionOption.cases.find((itemCase) => itemCase.name === "Yes");
+        assert.deepEqual(
+            regionEnabledCase.option,
+            Array.from(
+                {length: DELIVERY_JOB_FILL_ITEM_PRIORITY_COUNT},
+                (_, index) => `WhatToFill${region.Id}Priority${index + 1}`,
+            ),
+        );
+        assert.deepEqual(regionEnabledCase.pipeline_override[`DeliveryJobsSelectPriorityItems${region.Id}`].next, [
+            `DeliveryJobsStartFill${region.Id}Priority1`,
+        ]);
+        for (let priority = 1; priority <= DELIVERY_JOB_FILL_ITEM_PRIORITY_COUNT; priority += 1) {
+            const optionName = `WhatToFill${region.Id}Priority${priority}`;
+            const option = task.option[optionName];
+            assert.equal(option.type, "select");
+            assert.equal(option.label, `$task.DeliveryJobs.WhatToFill${region.Id}Priority${priority}`);
+            assert.equal(option.cases.length, region.FillItems.length + (priority === 1 ? 0 : 1));
+            assert.equal(option.default_case, priority === 1 ? region.DefaultFillItem : "None");
+            if (priority > 1) {
+                assert.deepEqual(option.cases[0], {
+                    name: "None",
+                    label: "$task.DeliveryJobs.FillItemPriorityNone",
+                });
+            }
+            const itemCases = priority === 1 ? option.cases : option.cases.slice(1);
+            for (const [
+                index,
+                item,
+            ] of region.FillItems.entries()) {
+                const optionCase = itemCases[index];
+                assert.equal(optionCase.name, item.Id);
+                assert.equal(optionCase.label, item.Label);
+                assert.equal(
+                    optionCase.pipeline_override[`DeliveryJobsStartFill${region.Id}Priority${priority}`].enabled,
+                    true,
+                );
+                const selectionOverride =
+                    optionCase.pipeline_override[`DeliveryJobsSelectItemToFill${region.Id}Priority${priority}`];
+                assert.equal(selectionOverride.enabled, true);
+                assert.deepEqual(selectionOverride.custom_recognition_param, {
+                    grid_type: "shipment",
+                    item_ids: [
+                        item.ItemId,
+                    ],
+                    item_recheck_filters: [
+                        item.RecheckFilter,
+                    ],
+                    deduplicate: true,
+                });
+            }
+        }
+    }
+});
+
+test("DeliveryJobs task adds automatic delivery as an independent supported-depot mode", () => {
     const task = readGeneratedTask();
     for (const depot of deliveryJobDepots) {
         const {option} = getDepotModeContext(task, depot);
@@ -160,6 +359,11 @@ test("DeliveryJobs task orders five independent modes for every depot", () => {
             option.cases.map((mode) => mode.name),
             [
                 "Transfer",
+                ...(depot.AutoDeliverySupported
+                    ? [
+                          "AutoDelivery",
+                      ]
+                    : []),
                 "ByQuote",
                 "AcceptJobOnly",
                 "PackCargoOnly",
@@ -202,6 +406,7 @@ test("DeliveryJobs ordinary depot modes override delivery and cargo behavior", (
             "DeliveryJobsStopForOngoingDelivery",
         );
         assert.equal(byName.AcceptJobOnly.pipeline_override[cargoNode].anchor.DeliveryJobsGoToDepot, depot.DepotScene);
+        assert.equal(byName.AcceptJobOnly.option, undefined);
 
         assert.deepEqual(byName.Disabled.pipeline_override, {
             [deliveryNode]: {
@@ -211,6 +416,97 @@ test("DeliveryJobs ordinary depot modes override delivery and cargo behavior", (
                 enabled: false,
             },
         });
+    }
+});
+
+test("DeliveryJobs exposes automatic delivery for supported depots with controller-scoped safety options", () => {
+    const task = readGeneratedTask();
+
+    for (const depot of deliveryJobDepots) {
+        const {byName} = getDepotModeContext(task, depot);
+        if (!depot.AutoDeliverySupported) {
+            assert.equal(byName.AutoDelivery, undefined);
+            continue;
+        }
+
+        const ordinaryAutoOverride = byName.AutoDelivery.pipeline_override;
+        const deliveryNode = `DeliveryJobsEnter${depot.Id}DeliveryJob`;
+        const cargoNode = `DeliveryJobsEnter${depot.Id}Cargo`;
+        const openOngoingAutoDelivery = `DeliveryJobsOpenOngoingAutoDelivery${depot.Id}`;
+        const autoDelivery = `DeliveryJobsAutoDelivery${depot.Id}`;
+        assert.deepEqual(ordinaryAutoOverride[deliveryNode], {
+            enabled: true,
+            next: [autoDelivery],
+        });
+        assert.deepEqual(ordinaryAutoOverride[cargoNode].anchor, {
+            DeliveryJobsSelectPriorityItems: `DeliveryJobsSelectPriorityItems${depot.RegionId}`,
+            DeliveryJobsRedistributionBidAction: "DeliveryJobsRedistributionBidNextStep",
+            DeliveryJobsOngoingDeliveryAction: openOngoingAutoDelivery,
+            DeliveryJobsAfterAcceptJob: "DeliveryJobsDeliverQuickly",
+            DeliveryJobsGoToDepot: openOngoingAutoDelivery,
+        });
+        assert.equal(ordinaryAutoOverride.AutoDeliveryOpenCurrentJobDetail, undefined);
+        assert.equal(ordinaryAutoOverride.AutoDeliveryPostDepartureEntry, undefined);
+        assert.equal(ordinaryAutoOverride.SeizeDeliveryJobsPostProcessingEntry, undefined);
+
+        for (const comparison of [
+            "AtLeastMinimum",
+            "BelowMinimum",
+        ]) {
+            const quoteAutoOverride = task.option[`DeliveryJobs${comparison}QuoteAction${depot.Id}`].cases.find(
+                (item) => item.name === "AutoDelivery",
+            ).pipeline_override;
+            assert.deepEqual(quoteAutoOverride, {
+                [`DeliveryJobs${depot.Id}Quote${comparison}`]: {
+                    anchor: {
+                        DeliveryJobsQuoteAction: "DeliveryJobsQuoteAcceptJobOnly",
+                        DeliveryJobsGoToDepot: openOngoingAutoDelivery,
+                    },
+                },
+            });
+            assert.equal(quoteAutoOverride[deliveryNode], undefined);
+            assert.equal(quoteAutoOverride[cargoNode], undefined);
+        }
+    }
+
+    assert.deepEqual(task.option.DeliveryJobsAutoDeliveryRiskAcknowledgement.controller, AUTO_DELIVERY_CONTROLLERS);
+    assert.equal(task.option.DeliveryJobsAutoDeliveryRiskAcknowledgement.default_case, "No");
+    assert.deepEqual(
+        task.option.DeliveryJobsAutoDeliveryRiskAcknowledgement.cases.map((item) => item.pipeline_override),
+        [
+            {
+                DeliveryJobsAutoDeliveryGuard: {
+                    enabled: true,
+                },
+            },
+            {
+                DeliveryJobsAutoDeliveryGuard: {
+                    enabled: false,
+                },
+            },
+        ],
+    );
+    assert.deepEqual(task.option.DeliveryJobsAutoDeliveryPreferZipline.controller, AUTO_DELIVERY_CONTROLLERS);
+    assert.equal(task.option.DeliveryJobsAutoDeliveryPreferZipline.default_case, "No");
+    for (const [
+        index,
+        zip,
+    ] of [
+        false,
+        true,
+    ].entries()) {
+        const itemCase = task.option.DeliveryJobsAutoDeliveryPreferZipline.cases[index];
+        assert.deepEqual(Object.keys(itemCase.pipeline_override), AUTO_DELIVERY_RECOGNIZE_NODES);
+        for (const node of AUTO_DELIVERY_RECOGNIZE_NODES) {
+            assert.deepEqual(itemCase.pipeline_override[node].custom_action_param, {
+                zip,
+            });
+        }
+    }
+    for (const depot of deliveryJobDepots) {
+        assert.equal(task.option[`DeliveryJobsPostAcceptAction${depot.Id}`], undefined);
+        assert.equal(task.option[`DeliveryJobsAtLeastMinimumPostAcceptAction${depot.Id}`], undefined);
+        assert.equal(task.option[`DeliveryJobsBelowMinimumPostAcceptAction${depot.Id}`], undefined);
     }
 });
 
@@ -282,27 +578,42 @@ test("DeliveryJobs quote branches share actions with branch-specific defaults", 
                 quoteAction.cases.map((mode) => mode.name),
                 [
                     "Transfer",
+                    ...(depot.AutoDeliverySupported
+                        ? [
+                              "AutoDelivery",
+                          ]
+                        : []),
                     "AcceptJobOnly",
                     "DoNotAccept",
                 ],
             );
+            assert.equal(quoteAction.cases.find((mode) => mode.name === "AcceptJobOnly").option, undefined);
             const comparisonNode = `DeliveryJobs${depot.Id}Quote${comparison}`;
+            const expectedAnchors = [
+                {
+                    DeliveryJobsQuoteAction: "DeliveryJobsQuoteTransferJob",
+                    DeliveryJobsGoToDepot: `DeliveryJobsReturnAndTransfer${depot.Id}`,
+                },
+                ...(depot.AutoDeliverySupported
+                    ? [
+                          {
+                              DeliveryJobsQuoteAction: "DeliveryJobsQuoteAcceptJobOnly",
+                              DeliveryJobsGoToDepot: `DeliveryJobsOpenOngoingAutoDelivery${depot.Id}`,
+                          },
+                      ]
+                    : []),
+                {
+                    DeliveryJobsQuoteAction: "DeliveryJobsQuoteAcceptJobOnly",
+                    DeliveryJobsGoToDepot: depot.DepotScene,
+                },
+                {
+                    DeliveryJobsQuoteAction: "DeliveryJobsQuoteDoNotAccept",
+                    DeliveryJobsGoToDepot: depot.DepotScene,
+                },
+            ];
             assert.deepEqual(
                 quoteAction.cases.map((mode) => mode.pipeline_override[comparisonNode].anchor),
-                [
-                    {
-                        DeliveryJobsQuoteAction: "DeliveryJobsQuoteTransferJob",
-                        DeliveryJobsGoToDepot: `DeliveryJobsReturnAndTransfer${depot.Id}`,
-                    },
-                    {
-                        DeliveryJobsQuoteAction: "DeliveryJobsQuoteAcceptJobOnly",
-                        DeliveryJobsGoToDepot: depot.DepotScene,
-                    },
-                    {
-                        DeliveryJobsQuoteAction: "DeliveryJobsQuoteDoNotAccept",
-                        DeliveryJobsGoToDepot: depot.DepotScene,
-                    },
-                ],
+                expectedAnchors,
             );
         }
     }
@@ -311,31 +622,151 @@ test("DeliveryJobs quote branches share actions with branch-specific defaults", 
 test("DeliveryJobs shared bid page locates the selected quote", () => {
     const pipeline = readGeneratedPipeline("DeliveryJobs", "PackCargo.json");
     const adbPipeline = readAdbPipeline("DeliveryJobs", "PackCargo.json");
-    assert.deepEqual(pipeline.DeliveryJobsSelectedBidLocationIcon.roi, [
-        970,
-        132,
-        223,
-        106,
-    ]);
+    assert.deepEqual(
+        pipeline.DeliveryJobsSelectedBidLocationIcon.roi,
+        [
+            970,
+            132,
+            223,
+            106,
+        ],
+    );
     assert.equal(pipeline.DeliveryJobsSelectedBidLocationIcon.template, "DeliveryJobs/LocationIcon.png");
     assert.ok(existsSync(new URL("../../../assets/resource/image/DeliveryJobs/LocationIcon.png", import.meta.url)));
     assert.ok(existsSync(new URL("../../../assets/resource_adb/image/DeliveryJobs/LocationIcon.png", import.meta.url)));
     assert.equal(pipeline.DeliveryJobsSelectedBidPriceOCR.roi, "DeliveryJobsSelectedBidLocationIcon");
-    assert.deepEqual(pipeline.DeliveryJobsSelectedBidPriceOCR.roi_offset, [
-        137,
-        16,
-        28,
-        -2,
-    ]);
-    assert.deepEqual(adbPipeline.DeliveryJobsSelectedBidPriceOCR.roi_offset, [
-        170,
-        20,
-        35,
-        -3,
-    ]);
+    assert.deepEqual(
+        pipeline.DeliveryJobsSelectedBidPriceOCR.roi_offset,
+        [
+            137,
+            16,
+            28,
+            -2,
+        ],
+    );
+    assert.deepEqual(
+        adbPipeline.DeliveryJobsSelectedBidPriceOCR.roi_offset,
+        [
+            170,
+            20,
+            35,
+            -3,
+        ],
+    );
     assert.equal(pipeline.DeliveryJobsSelectedBidPriceOCR.only_rec, true);
     assert.deepEqual(pipeline.DeliveryJobsSelectedBidPriceOCR.expected, ["\\d+(?:[.,]\\d+)?"]);
-    assert.deepEqual(pipeline.DeliveryJobsSelectedBidPriceOCR.replace, [["方", "万"]]);
+    assert.deepEqual(pipeline.DeliveryJobsSelectedBidPriceOCR.replace, [
+        [
+            "方",
+            "万",
+        ],
+    ]);
+});
+
+test("DeliveryJobs generated packing priorities configure ordered IconRecognition entries", () => {
+    const pipeline = readGeneratedPipeline("DeliveryJobs", "PriorityItems.json");
+    const adbPipeline = readAdbPipeline("DeliveryJobs", "PriorityItems.json");
+    for (const region of deliveryJobRegions) {
+        const defaultItem = region.FillItems.find((item) => item.Id === region.DefaultFillItem);
+        for (let priority = 1; priority <= DELIVERY_JOB_FILL_ITEM_PRIORITY_COUNT; priority += 1) {
+            const startNode = pipeline[`DeliveryJobsStartFill${region.Id}Priority${priority}`];
+            const selectNode = pipeline[`DeliveryJobsSelectItemToFill${region.Id}Priority${priority}`];
+            const continueNode = pipeline[`DeliveryJobsContinueFill${region.Id}AfterPriority${priority}`];
+            assert.equal(startNode.enabled, priority === 1);
+            assert.equal(selectNode.enabled, priority === 1);
+            assert.deepEqual(startNode.anchor, {
+                DeliveryJobsCurrentPriorityItem: `DeliveryJobsSelectItemToFill${region.Id}Priority${priority}`,
+                DeliveryJobsNextPriority: `DeliveryJobsContinueFill${region.Id}AfterPriority${priority}`,
+            });
+            assert.deepEqual(startNode.custom_action_param.patch, {
+                DeliveryJobsItemListAtTop: {attach: {ready: false}},
+                DeliveryJobsItemListAtBottom: {attach: {ready: false}},
+            });
+            assert.equal(selectNode.recognition, "Custom");
+            assert.equal(selectNode.custom_recognition, "IconRecognition");
+            assert.deepEqual(selectNode.custom_recognition_param, {
+                grid_type: "shipment",
+                item_ids: [
+                    region.DefaultFillItem,
+                ],
+                item_recheck_filters: [
+                    defaultItem.RecheckFilter,
+                ],
+                deduplicate: true,
+            });
+            assert.equal(selectNode.action, "Click");
+            assert.deepEqual(
+                adbPipeline[`DeliveryJobsSelectItemToFill${region.Id}Priority${priority}`].roi,
+                [
+                    43,
+                    169,
+                    480,
+                    408,
+                ],
+            );
+            assert.deepEqual(continueNode.next, [
+                ...Array.from(
+                    {length: DELIVERY_JOB_FILL_ITEM_PRIORITY_COUNT - priority},
+                    (_, index) => `DeliveryJobsStartFill${region.Id}Priority${priority + index + 1}`,
+                ),
+                "DeliveryJobsConfiguredFillItemsInsufficient",
+            ]);
+        }
+    }
+});
+
+test("DeliveryJobs packing flow resets, scans, and falls back between configured priorities", () => {
+    const pipeline = readGeneratedPipeline("DeliveryJobs", "PackCargo.json");
+    const adbPipeline = readAdbPipeline("DeliveryJobs", "PackCargo.json");
+    assert.deepEqual(pipeline.DeliveryJobsResetItemListLoop.next, [
+        "DeliveryJobsItemListAtTop",
+        "[JumpBack]DeliveryJobsSelectItemScrollDown",
+    ]);
+    assert.deepEqual(pipeline.DeliveryJobsSelectPriorityItemLoop.next, [
+        "[Anchor]DeliveryJobsCurrentPriorityItem",
+        "DeliveryJobsItemListAtBottom",
+        "[JumpBack]DeliveryJobsSelectItemScrollUp",
+    ]);
+    for (const boundary of [
+        "Top",
+        "Bottom",
+    ]) {
+        const nodeName = `DeliveryJobsItemListAt${boundary}`;
+        assert.equal(pipeline[nodeName].custom_recognition, "ListCompleteRecognition");
+        assert.deepEqual(pipeline[nodeName].attach, {ready: false});
+        assert.deepEqual(
+            adbPipeline[nodeName].roi,
+            [
+                43,
+                169,
+                480,
+                408,
+            ],
+        );
+    }
+    assert.deepEqual(pipeline.DeliveryJobsItemListAtBottom.next, [
+        "[Anchor]DeliveryJobsNextPriority",
+    ]);
+    assert.deepEqual(pipeline.DeliveryJobsSelectItemScrollUp.next, [
+        "MouseMoveReset",
+    ]);
+    assert.equal(pipeline.DeliveryJobsSelectItemScrollUp.duration, 200);
+    assert.equal(pipeline.DeliveryJobsSelectItemScrollUp.end_hold, 400);
+    assert.equal(pipeline.DeliveryJobsSelectItemScrollUp.max_hit, undefined);
+    assert.deepEqual(pipeline.DeliveryJobsSelectItemScrollDown.next, [
+        "MouseMoveReset",
+    ]);
+    assert.equal(pipeline.DeliveryJobsSelectItemScrollDown.duration, 200);
+    assert.equal(pipeline.DeliveryJobsSelectItemScrollDown.end_hold, 400);
+    assert.deepEqual(pipeline.DeliveryJobsFillCorrespondingGoods.next, [
+        "DeliveryJobsFillToMaxNextStep",
+        "[Anchor]DeliveryJobsNextPriority",
+    ]);
+    assert.equal(pipeline.DeliveryJobsConfiguredFillItemsInsufficient.custom_action, "FalseAction");
+    assert.equal(
+        pipeline.DeliveryJobsConfiguredFillItemsInsufficient.focus["Node.Recognition.Succeeded"],
+        "$task.DeliveryJobs.ConfiguredFillItemsInsufficient",
+    );
 });
 
 test("DeliveryJobs shared bid page dispatches through common quote actions", () => {
@@ -349,6 +780,10 @@ test("DeliveryJobs shared bid page dispatches through common quote actions", () 
     ]);
     assert.deepEqual(pipeline.DeliveryJobsQuoteAcceptJobOnly.next, [
         "DeliveryJobsRedistributionBidNextStep",
+    ]);
+    assert.deepEqual(pipeline.DeliveryJobsRedistributionBidNextStep.next, [
+        "DeliveryJobsBackToDepot",
+        "[Anchor]DeliveryJobsAfterAcceptJob",
     ]);
     assert.equal(pipeline.DeliveryJobsQuoteAcceptJobOnly.anchor, undefined);
     assert.deepEqual(pipeline.DeliveryJobsQuoteDoNotAccept.next, [
@@ -365,7 +800,394 @@ test("DeliveryJobs shared bid page dispatches through common quote actions", () 
     ]);
 });
 
-test("DeliveryJobs stops only for an ongoing delivery or quote recognition failure", () => {
+test("DeliveryJobs and SeizeDeliveryJobs compose AutoDelivery through continuation anchors", () => {
+    const shared = readGeneratedPipeline("DeliveryJobs", "AutoDelivery.json");
+    assert.equal(shared.DeliveryJobsAutoDeliveryGuard.action, "StopTask");
+    assert.equal(shared.DeliveryJobsAutoDeliveryGuard.enabled, true);
+    for (const node of [
+        "DeliveryJobsAutoDeliveryDone",
+        "DeliveryJobsAutoDeliveryFailed",
+        "DeliveryJobsWaitCurrentJobDetail",
+        "__DeliveryJobsCurrentJobArea",
+        "__DeliveryJobsCurrentJobActionButton",
+        "__DeliveryJobsCurrentJobStartTrackingButton",
+        "DeliveryJobsCancelCurrentJobTracking",
+        "__DeliveryJobsRecoCancelCurrentJobTracking",
+        "__DeliveryJobsCancelCurrentJobTracking",
+        "__DeliveryJobsCurrentJobTrackingAlreadyOff",
+        "__DeliveryJobsCurrentJobTrackingGone",
+    ]) {
+        assert.equal(shared[node], undefined);
+    }
+
+    for (const depot of deliveryJobDepots) {
+        const pipeline = readGeneratedPipeline("DeliveryJobs", "Depot", depot.RegionId, `${depot.Id}.json`);
+        assert.deepEqual(pipeline[`DeliveryJobsAutoDelivery${depot.Id}`].anchor, {
+            AutoDeliveryAfterSubmitGoods: `DeliveryJobs${depot.RegionId}Loop`,
+        });
+        assert.deepEqual(pipeline[`DeliveryJobsAutoDelivery${depot.Id}`].next, [
+            "DeliveryJobsAutoDeliveryGuard",
+            "AutoDelivery",
+        ]);
+        for (const node of [
+            `DeliveryJobsPrepareAutoDelivery${depot.Id}`,
+            `DeliveryJobsResumeAutoDelivery${depot.Id}`,
+            `DeliveryJobsPickupAndDeliver${depot.Id}`,
+            `DeliveryJobsOpenCurrentJobAfterPickup${depot.Id}`,
+            `DeliveryJobsOpenCurrentJobForDestination${depot.Id}`,
+            `DeliveryJobsTeleportToDestination${depot.Id}`,
+            `DeliveryJobsPrepareDepotNavigation${depot.Id}`,
+            `DeliveryJobsCancelTrackingForDepot${depot.Id}`,
+            `DeliveryJobsReturnWorldAndNavigateDepot${depot.Id}`,
+            `DeliveryJobsPrepareDestinationNavigation${depot.Id}`,
+            `DeliveryJobsPrepareDestinationAfterTeleport${depot.Id}`,
+            `DeliveryJobsTeleportToDepot${depot.Id}`,
+            `DeliveryJobsReturnWorldAndNavigateDestination${depot.Id}`,
+        ]) {
+            assert.equal(pipeline[node], undefined);
+        }
+        assert.equal(
+            Object.values(pipeline).some((node) => node.template === "AutoDelivery/CarryingGoods.png"),
+            false,
+        );
+    }
+
+    const seize = readGeneratedPipeline("SeizeDeliveryJobs", "AutoDeliveryAdapter.json");
+    assert.equal(seize.SeizeDeliveryJobsPostProcessingEntry.anchor, undefined);
+    assert.deepEqual(seize.SeizeDeliveryJobsTeleport.anchor, {
+        SeizeDeliveryJobsAfterEnterCurrentJobDetail: "AutoDelivery",
+        AutoDeliveryAfterRecognizeDestination: "SeizeDeliveryJobsDeliveryCannotTeleport",
+        AutoDeliveryAfterQuickTeleport: "SeizeDeliveryJobsSuccessTeleportDone",
+    });
+    assert.deepEqual(seize.SeizeDeliveryJobsTeleportAndWalk.anchor, {
+        SeizeDeliveryJobsAfterEnterCurrentJobDetail: "AutoDelivery",
+        AutoDeliveryAfterRecognizeDestination: "SeizeDeliveryJobsDeliveryCannotTeleport",
+        AutoDeliveryAfterNavigateDepot: "SeizeDeliveryJobsSuccessWalkDone",
+    });
+    assert.deepEqual(seize.SeizeDeliveryJobsFullDelivery.anchor, {
+        SeizeDeliveryJobsAfterEnterCurrentJobDetail: "AutoDelivery",
+        AutoDeliveryAfterSubmitGoods: "SeizeDeliveryJobsMain",
+    });
+    assert.equal(seize.SeizeDeliveryJobsOpenCurrentJobForDestination, undefined);
+    assert.equal(
+        seize.SeizeDeliveryJobsDeliveryCannotTeleport.focus["Node.Recognition.Succeeded"],
+        "$task.SeizeDeliveryJobs.focus.deliveryCannotTeleport",
+    );
+    for (const node of [
+        "SeizeDeliveryJobsResumeDelivery",
+        "SeizeDeliveryJobsPickupAndDeliver",
+        "SeizeDeliveryJobsReturnWorldAndNavigateDestination",
+        "SeizeDeliveryJobsPrepareDepotNavigation",
+        "SeizeDeliveryJobsCancelTrackingForDepot",
+        "SeizeDeliveryJobsReturnWorldAndNavigateDepot",
+        "SeizeDeliveryJobsPrepareDestinationNavigation",
+        "SeizeDeliveryJobsPrepareDestinationAfterTeleport",
+        "SeizeDeliveryJobsCancelCurrentJobTracking",
+        "__SeizeDeliveryJobsRecoCancelCurrentJobTracking",
+        "__SeizeDeliveryJobsCancelCurrentJobTracking",
+        "__SeizeDeliveryJobsCurrentJobTrackingAlreadyOff",
+        "__SeizeDeliveryJobsCurrentJobTrackingGone",
+    ]) {
+        assert.equal(seize[node], undefined);
+    }
+    assert.equal(JSON.stringify(seize).includes("AutoDelivery/CarryingGoods.png"), false);
+});
+
+test("AutoDelivery keeps its task-detail entry and default branch flow explicit", () => {
+    const common = readGeneratedPipeline("AutoDelivery", "Common.json");
+    const pickup = readGeneratedPipeline("AutoDelivery", "Pickup.json");
+    const pickupAdb = readAdbPipeline("AutoDelivery", "Pickup.json");
+    const delivery = readGeneratedPipeline("AutoDelivery", "Delivery.json");
+    const sceneMenu = readGeneratedPipeline("SceneManager", "SceneMenu.json");
+
+    const pipeline = {
+        ...common,
+        ...pickup,
+        ...delivery,
+    };
+    assert.ok(pipeline.AutoDelivery);
+    assert.equal(
+        Object.keys(pipeline).some((node) => node.startsWith("__")),
+        false,
+    );
+    assert.equal(common.AutoDelivery.anchor, undefined);
+    assert.deepEqual(common.AutoDelivery.all_of, [
+        "AutoDeliveryAreaOCR",
+        "AutoDeliveryCurrentJobActionButton",
+    ]);
+    assert.deepEqual(common.AutoDeliveryCurrentJobActionButton.any_of, [
+        "TrackedMissionMapButton",
+        "AutoDeliveryStartTrackingButton",
+    ]);
+    assert.deepEqual(common.AutoDeliveryStartTrackingButton.template, [
+        "Common/Button/WhiteConfirmButtonType1.png",
+        "Common/Button/WhiteConfirmButtonType1Hover.png",
+    ]);
+    assert.deepEqual(common.AutoDelivery.next, [
+        "AutoDeliveryRecognizeDestination",
+        "AutoDeliveryRecognizeDepot",
+    ]);
+    assert.deepEqual(common.AutoDeliveryRecognizeDepot.all_of, [
+        "AutoDeliveryAreaOCR",
+    ]);
+    assert.equal(common.AutoDeliveryRecognizeDepot.custom_action, "AutoDeliveryResolveDepotAction");
+    assert.deepEqual(common.AutoDeliveryRecognizeDepot.custom_action_param, {
+        zip: false,
+    });
+    assert.deepEqual(common.AutoDeliveryRecognizeDepot.next, [
+        "AutoDeliveryQuickTeleport",
+    ]);
+    assert.deepEqual(common.AutoDeliveryRecognizeDestination.all_of, [
+        "AutoDeliveryAreaOCR",
+        "AutoDeliveryDestinationField",
+    ]);
+    assert.equal(common.AutoDeliveryRecognizeDestination.custom_action, "AutoDeliveryResolveDestinationAction");
+    assert.deepEqual(common.AutoDeliveryRecognizeDestination.custom_action_param, {
+        zip: false,
+    });
+    assert.deepEqual(common.AutoDeliveryRecognizeDestination.next, [
+        "[Anchor]AutoDeliveryAfterRecognizeDestination",
+        "AutoDeliveryCancelCurrentJobTracking",
+        "AutoDeliveryCurrentJobTrackingAlreadyOff",
+    ]);
+    assert.deepEqual(pickup.AutoDeliveryQuickTeleportDone.next, [
+        "[Anchor]AutoDeliveryAfterQuickTeleport",
+        "AutoDeliveryPrepareNavigateDepot",
+    ]);
+    assert.deepEqual(pickup.AutoDeliveryPrepareNavigateDepot.next, [
+        "AutoDeliveryCancelTrackingBeforeNavigateDepot",
+        "AutoDeliveryTrackingAlreadyOffBeforeNavigateDepot",
+        "[JumpBack]SceneEnterMenuMission",
+    ]);
+    assert.deepEqual(pickup.AutoDeliveryCancelTrackingBeforeNavigateDepot.all_of, [
+        "AutoDeliveryCancelCurrentJobTrackingButton",
+    ]);
+    assert.equal(pickup.AutoDeliveryCancelTrackingBeforeNavigateDepot.action, "Click");
+    assert.deepEqual(pickup.AutoDeliveryCancelTrackingBeforeNavigateDepot.next, [
+        "AutoDeliveryTrackingGoneBeforeNavigateDepot",
+    ]);
+    assert.deepEqual(pickup.AutoDeliveryTrackingAlreadyOffBeforeNavigateDepot.all_of, [
+        "AutoDeliveryStartTrackingButton",
+    ]);
+    assert.deepEqual(pickup.AutoDeliveryTrackingAlreadyOffBeforeNavigateDepot.next, [
+        "AutoDeliveryReturnWorldAndNavigateDepot",
+    ]);
+    assert.equal(pickup.AutoDeliveryTrackingGoneBeforeNavigateDepot.inverse, true);
+    assert.deepEqual(pickup.AutoDeliveryTrackingGoneBeforeNavigateDepot.next, [
+        "AutoDeliveryReturnWorldAndNavigateDepot",
+    ]);
+    assert.deepEqual(pickup.AutoDeliveryReturnWorldAndNavigateDepot.custom_action_param.sub, [
+        "SceneAnyEnterWorld",
+    ]);
+    assert.deepEqual(pickup.AutoDeliveryReturnWorldAndNavigateDepot.next, [
+        "AutoDeliveryNavigateDepot",
+    ]);
+    assert.deepEqual(pickup.AutoDeliveryStartTrackingTask.all_of, [
+        "AutoDeliveryStartTrackingButton",
+    ]);
+    assert.equal(pickup.AutoDeliveryNavigateDepot.custom_action, "FalseAction");
+    assert.deepEqual(pickup.AutoDeliveryNavigateDepot.next, [
+        "[Anchor]AutoDeliveryAfterNavigateDepot",
+        "AutoDeliveryFetchGoods",
+    ]);
+    assert.deepEqual(pickup.AutoDeliveryFetchGoods.next, [
+        "AutoDeliveryFetchGoodsButtonWaitFreezes",
+        "AutoDeliveryRetryNavigateDepot",
+    ]);
+    assert.equal(pickup.AutoDeliveryRetryNavigateDepot.enabled, false);
+    assert.equal(pickup.AutoDeliveryRetryNavigateDepot.custom_action, "FalseAction");
+    assert.deepEqual(pickup.AutoDeliveryRetryNavigateDepot.next, [
+        "AutoDeliveryFetchGoodsButtonWaitFreezes",
+    ]);
+    assert.deepEqual(pickup.AutoDeliveryFetchGoodsButtonWaitFreezes.pre_wait_freezes, {
+        time: 300,
+        target: [
+            763,
+            349,
+            195,
+            270,
+        ],
+    });
+    assert.deepEqual(pickup.AutoDeliveryFetchGoodsButton.all_of, [
+        "AutoDeliveryFetchGoodsButtonWaitFreezes",
+    ]);
+    assert.deepEqual(pickup.AutoDeliveryFetchGoodsDone.next, [
+        "AutoDeliveryOpenMissionAfterFetchGoods",
+    ]);
+    assert.deepEqual(pickup.AutoDeliveryOpenMissionAfterFetchGoods.next, [
+        "AutoDeliveryFindDeliveryMissionAfterFetchGoods",
+    ]);
+    assert.equal(pickup.AutoDeliveryOpenMissionAfterFetchGoods.custom_action, "SubTask");
+    assert.deepEqual(pickup.AutoDeliveryOpenMissionAfterFetchGoods.custom_action_param, {
+        sub: [
+            "SceneEnterMenuMission",
+        ],
+    });
+    assert.deepEqual(pickup.AutoDeliveryFindDeliveryMissionAfterFetchGoods.next, [
+        "AutoDeliveryDeliveryMissionSelected",
+        "AutoDeliverySelectDeliveryMission",
+        "[JumpBack]AutoDeliveryScrollMissionList",
+        "AutoDeliveryDeliveryMissionNotFound",
+    ]);
+    assert.equal(pickup.AutoDeliveryFindDeliveryMissionAfterFetchGoods.custom_action, "ClearHitCount");
+    assert.deepEqual(pickup.AutoDeliveryFindDeliveryMissionAfterFetchGoods.custom_action_param, {
+        nodes: [
+            "AutoDeliveryScrollMissionList",
+        ],
+        strict: true,
+    });
+    assert.deepEqual(
+        pickup.AutoDeliveryDeliveryMissionListItem.roi,
+        [
+            42,
+            70,
+            360,
+            590,
+        ],
+    );
+    assert.deepEqual(pickup.AutoDeliveryDeliveryMissionListItem.expected, [
+        "送货任务",
+        "送貨任務",
+        "(?i)Delivery\\s*Job",
+        "配達任務",
+        "배송 임무",
+    ]);
+    assert.deepEqual(pickup.AutoDeliverySelectDeliveryMission.all_of, [
+        "AutoDeliveryDeliveryMissionListItem",
+    ]);
+    assert.equal(pickup.AutoDeliverySelectDeliveryMission.action, "Click");
+    assert.deepEqual(pickup.AutoDeliverySelectDeliveryMission.next, [
+        "AutoDeliveryDeliveryMissionSelected",
+    ]);
+    assert.equal(pickup.AutoDeliveryScrollMissionList.max_hit, 3);
+    assert.deepEqual(pickup.AutoDeliveryScrollMissionList.all_of, [
+        "AutoDeliveryInMissionMenu",
+    ]);
+    assert.equal(pickup.AutoDeliveryScrollMissionList.action, "Swipe");
+    assert.deepEqual(
+        pickup.AutoDeliveryScrollMissionList.begin,
+        [
+            220,
+            580,
+        ],
+    );
+    assert.deepEqual(
+        pickup.AutoDeliveryScrollMissionList.end,
+        [
+            220,
+            250,
+        ],
+    );
+    assert.deepEqual(pickup.AutoDeliveryDeliveryMissionNotFound.all_of, [
+        "AutoDeliveryInMissionMenu",
+    ]);
+    assert.deepEqual(pickup.AutoDeliveryDeliveryMissionSelected.next, [
+        "AutoDelivery",
+    ]);
+    assert.deepEqual(
+        pickupAdb.AutoDeliveryDeliveryMissionListItem.roi,
+        [
+            105,
+            85,
+            450,
+            590,
+        ],
+    );
+    assert.deepEqual(
+        pickupAdb.AutoDeliveryDeliveryMissionSelected.roi,
+        [
+            570,
+            70,
+            260,
+            60,
+        ],
+    );
+    assert.deepEqual(pickupAdb.AutoDeliveryScrollMissionList.post_wait_freezes, {
+        time: 300,
+        target: [
+            105,
+            85,
+            450,
+            590,
+        ],
+    });
+    assert.equal(sceneMenu.__ScenePrivateMenuListScrollToMission.max_hit, 3);
+    assert.equal(sceneMenu.__ScenePrivateWorldEnterMenuMission.action.param.custom_action, "ClearHitCount");
+    assert.deepEqual(sceneMenu.__ScenePrivateWorldEnterMenuMission.action.param.custom_action_param, {
+        nodes: [
+            "__ScenePrivateMenuListScrollToMission",
+        ],
+        strict: true,
+    });
+    assert.deepEqual(delivery.AutoDeliveryCancelCurrentJobTracking.all_of, [
+        "AutoDeliveryCancelCurrentJobTrackingButton",
+    ]);
+    assert.equal(delivery.AutoDeliveryCancelCurrentJobTracking.action, "Click");
+    assert.deepEqual(delivery.AutoDeliveryCancelCurrentJobTracking.next, [
+        "AutoDeliveryCurrentJobTrackingGone",
+    ]);
+    assert.deepEqual(delivery.AutoDeliveryCurrentJobTrackingAlreadyOff.all_of, [
+        "AutoDeliveryStartTrackingButton",
+    ]);
+    assert.deepEqual(delivery.AutoDeliveryCurrentJobTrackingAlreadyOff.next, [
+        "AutoDeliveryReturnWorldAndNavigateDestination",
+    ]);
+    assert.equal(delivery.AutoDeliveryCurrentJobTrackingGone.inverse, true);
+    assert.deepEqual(delivery.AutoDeliveryCurrentJobTrackingGone.next, [
+        "AutoDeliveryReturnWorldAndNavigateDestination",
+    ]);
+    assert.deepEqual(delivery.AutoDeliveryReturnWorldAndNavigateDestination.custom_action_param.sub, [
+        "SceneAnyEnterWorld",
+    ]);
+    assert.deepEqual(delivery.AutoDeliveryReturnWorldAndNavigateDestination.next, [
+        "AutoDeliveryNavigateDestination",
+    ]);
+    assert.equal(delivery.AutoDeliveryNavigateDestination.custom_action, "FalseAction");
+    assert.equal(delivery.AutoDeliveryNavigateDestination.custom_action_param, undefined);
+    assert.deepEqual(delivery.AutoDeliveryNavigateDestination.next, [
+        "AutoDeliverySubmitGoodsWaitFreezes",
+    ]);
+    assert.deepEqual(delivery.AutoDeliverySubmitGoodsWaitFreezes.pre_wait_freezes, {
+        time: 300,
+        target: [
+            760,
+            350,
+            200,
+            270,
+        ],
+    });
+    assert.deepEqual(delivery.AutoDeliverySubmitGoods.all_of, [
+        "AutoDeliverySubmitGoodsWaitFreezes",
+    ]);
+    assert.deepEqual(delivery.AutoDeliverySubmitGoods.next, [
+        "AutoDeliverySkipChat",
+        "AutoDeliveryCloseRewardDialog",
+    ]);
+    assert.deepEqual(delivery.AutoDeliverySkipChat.next, [
+        "AutoDeliverySkipChatConfirm",
+        "AutoDeliveryCloseRewardDialog",
+    ]);
+    assert.deepEqual(delivery.AutoDeliverySkipChatConfirm.next, [
+        "AutoDeliveryCloseRewardDialog",
+    ]);
+    assert.deepEqual(delivery.AutoDeliveryCloseRewardDialogClick.next, [
+        "[Anchor]AutoDeliveryAfterSubmitGoods",
+        "AutoDeliveryEnd",
+    ]);
+    assert.equal(JSON.stringify(common).includes('"anchor"'), false);
+    assert.equal(JSON.stringify(pickup).includes('"anchor"'), false);
+    assert.equal(JSON.stringify(delivery).includes('"anchor"'), false);
+    assert.equal(JSON.stringify(common).includes('"on_error"'), false);
+    assert.equal(JSON.stringify(pickup).includes('"on_error"'), false);
+    assert.equal(JSON.stringify(delivery).includes('"on_error"'), false);
+    assert.equal(JSON.stringify(pickup).includes("MapLocateAssertLocation"), false);
+
+    assert.equal(JSON.stringify(common).includes("SeizeDeliveryJobs"), false);
+    assert.equal(JSON.stringify(pickup).includes("SeizeDeliveryJobs"), false);
+    assert.equal(JSON.stringify(delivery).includes("SeizeDeliveryJobs"), false);
+});
+
+test("DeliveryJobs stops only at explicit safety boundaries", () => {
     const pipelineRoot = new URL("../../../assets/resource/pipeline/DeliveryJobs/", import.meta.url);
     const stopNodes = readdirSync(pipelineRoot, {recursive: true, withFileTypes: true})
         .filter((entry) => entry.isFile() && entry.name.endsWith(".json"))
@@ -385,6 +1207,7 @@ test("DeliveryJobs stops only for an ongoing delivery or quote recognition failu
         })
         .sort();
     assert.deepEqual(stopNodes, [
+        "DeliveryJobsAutoDeliveryGuard",
         "DeliveryJobsBidPriceRecognitionFailed",
         "DeliveryJobsStopForOngoingDelivery",
     ]);
