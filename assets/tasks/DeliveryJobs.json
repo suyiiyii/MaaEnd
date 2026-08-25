@@ -162,14 +162,7 @@
                             "enabled": false
                         },
                         "DeliveryJobsEnterOriginiumScienceParkCargo": {
-                            "enabled": true,
-                            "anchor": {
-                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsValleyIV",
-                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsRedistributionBidNextStep",
-                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsStopForOngoingDelivery",
-                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
-                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
-                            }
+                            "enabled": false
                         },
                         "DeliveryJobsCheckOriginiumScienceParkCargo": {
                             "expected": [
@@ -184,6 +177,19 @@
                                 "화물 포장",
                                 "입찰 보기"
                             ]
+                        },
+                        "DeliveryJobsEnterOriginiumScienceParkCargoAcceptOnly": {
+                            "enabled": true,
+                            "anchor": {
+                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsValleyIV",
+                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsRedistributionBidNextStep",
+                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
+                            }
+                        },
+                        "DeliveryJobsAcceptOnlyValleyIV": {
+                            "enabled": true
                         }
                     }
                 },
@@ -296,6 +302,27 @@
                                 "DeliveryJobsQuoteAction": "DeliveryJobsQuoteAcceptJobOnly",
                                 "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
                             }
+                        },
+                        "DeliveryJobsEnterOriginiumScienceParkCargo": {
+                            "enabled": false
+                        },
+                        "DeliveryJobsEnterOriginiumScienceParkCargoAcceptOnly": {
+                            "enabled": true,
+                            "anchor": {
+                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsValleyIV",
+                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsDecideOriginiumScienceParkQuote",
+                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
+                            }
+                        },
+                        "DeliveryJobsAcceptOnlyValleyIV": {
+                            "enabled": true
+                        },
+                        "DeliveryJobsAutoDeliveryOriginiumSciencePark": {
+                            "anchor": {
+                                "AutoDeliveryAfterSubmitGoods": "DeliveryJobsAcceptOnlyValleyIVLoop"
+                            }
                         }
                     }
                 },
@@ -351,6 +378,27 @@
                             "anchor": {
                                 "DeliveryJobsQuoteAction": "DeliveryJobsQuoteAcceptJobOnly",
                                 "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
+                            }
+                        },
+                        "DeliveryJobsEnterOriginiumScienceParkCargo": {
+                            "enabled": false
+                        },
+                        "DeliveryJobsEnterOriginiumScienceParkCargoAcceptOnly": {
+                            "enabled": true,
+                            "anchor": {
+                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsValleyIV",
+                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsDecideOriginiumScienceParkQuote",
+                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
+                            }
+                        },
+                        "DeliveryJobsAcceptOnlyValleyIV": {
+                            "enabled": true
+                        },
+                        "DeliveryJobsAutoDeliveryOriginiumSciencePark": {
+                            "anchor": {
+                                "AutoDeliveryAfterSubmitGoods": "DeliveryJobsAcceptOnlyValleyIVLoop"
                             }
                         }
                     }
@@ -475,14 +523,7 @@
                             "enabled": false
                         },
                         "DeliveryJobsEnterOriginLodespringCargo": {
-                            "enabled": true,
-                            "anchor": {
-                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsValleyIV",
-                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsRedistributionBidNextStep",
-                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsStopForOngoingDelivery",
-                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
-                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
-                            }
+                            "enabled": false
                         },
                         "DeliveryJobsCheckOriginLodespringCargo": {
                             "expected": [
@@ -497,6 +538,19 @@
                                 "화물 포장",
                                 "입찰 보기"
                             ]
+                        },
+                        "DeliveryJobsEnterOriginLodespringCargoAcceptOnly": {
+                            "enabled": true,
+                            "anchor": {
+                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsValleyIV",
+                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsRedistributionBidNextStep",
+                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
+                            }
+                        },
+                        "DeliveryJobsAcceptOnlyValleyIV": {
+                            "enabled": true
                         }
                     }
                 },
@@ -609,6 +663,27 @@
                                 "DeliveryJobsQuoteAction": "DeliveryJobsQuoteAcceptJobOnly",
                                 "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
                             }
+                        },
+                        "DeliveryJobsEnterOriginLodespringCargo": {
+                            "enabled": false
+                        },
+                        "DeliveryJobsEnterOriginLodespringCargoAcceptOnly": {
+                            "enabled": true,
+                            "anchor": {
+                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsValleyIV",
+                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsDecideOriginLodespringQuote",
+                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
+                            }
+                        },
+                        "DeliveryJobsAcceptOnlyValleyIV": {
+                            "enabled": true
+                        },
+                        "DeliveryJobsAutoDeliveryOriginLodespring": {
+                            "anchor": {
+                                "AutoDeliveryAfterSubmitGoods": "DeliveryJobsAcceptOnlyValleyIVLoop"
+                            }
                         }
                     }
                 },
@@ -664,6 +739,27 @@
                             "anchor": {
                                 "DeliveryJobsQuoteAction": "DeliveryJobsQuoteAcceptJobOnly",
                                 "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
+                            }
+                        },
+                        "DeliveryJobsEnterOriginLodespringCargo": {
+                            "enabled": false
+                        },
+                        "DeliveryJobsEnterOriginLodespringCargoAcceptOnly": {
+                            "enabled": true,
+                            "anchor": {
+                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsValleyIV",
+                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsDecideOriginLodespringQuote",
+                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
+                            }
+                        },
+                        "DeliveryJobsAcceptOnlyValleyIV": {
+                            "enabled": true
+                        },
+                        "DeliveryJobsAutoDeliveryOriginLodespring": {
+                            "anchor": {
+                                "AutoDeliveryAfterSubmitGoods": "DeliveryJobsAcceptOnlyValleyIVLoop"
                             }
                         }
                     }
@@ -788,14 +884,7 @@
                             "enabled": false
                         },
                         "DeliveryJobsEnterPowerPlateauCargo": {
-                            "enabled": true,
-                            "anchor": {
-                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsValleyIV",
-                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsRedistributionBidNextStep",
-                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsStopForOngoingDelivery",
-                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
-                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
-                            }
+                            "enabled": false
                         },
                         "DeliveryJobsCheckPowerPlateauCargo": {
                             "expected": [
@@ -810,6 +899,19 @@
                                 "화물 포장",
                                 "입찰 보기"
                             ]
+                        },
+                        "DeliveryJobsEnterPowerPlateauCargoAcceptOnly": {
+                            "enabled": true,
+                            "anchor": {
+                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsValleyIV",
+                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsRedistributionBidNextStep",
+                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
+                            }
+                        },
+                        "DeliveryJobsAcceptOnlyValleyIV": {
+                            "enabled": true
                         }
                     }
                 },
@@ -922,6 +1024,27 @@
                                 "DeliveryJobsQuoteAction": "DeliveryJobsQuoteAcceptJobOnly",
                                 "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
                             }
+                        },
+                        "DeliveryJobsEnterPowerPlateauCargo": {
+                            "enabled": false
+                        },
+                        "DeliveryJobsEnterPowerPlateauCargoAcceptOnly": {
+                            "enabled": true,
+                            "anchor": {
+                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsValleyIV",
+                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsDecidePowerPlateauQuote",
+                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
+                            }
+                        },
+                        "DeliveryJobsAcceptOnlyValleyIV": {
+                            "enabled": true
+                        },
+                        "DeliveryJobsAutoDeliveryPowerPlateau": {
+                            "anchor": {
+                                "AutoDeliveryAfterSubmitGoods": "DeliveryJobsAcceptOnlyValleyIVLoop"
+                            }
                         }
                     }
                 },
@@ -977,6 +1100,27 @@
                             "anchor": {
                                 "DeliveryJobsQuoteAction": "DeliveryJobsQuoteAcceptJobOnly",
                                 "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
+                            }
+                        },
+                        "DeliveryJobsEnterPowerPlateauCargo": {
+                            "enabled": false
+                        },
+                        "DeliveryJobsEnterPowerPlateauCargoAcceptOnly": {
+                            "enabled": true,
+                            "anchor": {
+                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsValleyIV",
+                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsDecidePowerPlateauQuote",
+                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
+                            }
+                        },
+                        "DeliveryJobsAcceptOnlyValleyIV": {
+                            "enabled": true
+                        },
+                        "DeliveryJobsAutoDeliveryPowerPlateau": {
+                            "anchor": {
+                                "AutoDeliveryAfterSubmitGoods": "DeliveryJobsAcceptOnlyValleyIVLoop"
                             }
                         }
                     }
@@ -1128,14 +1272,7 @@
                             "enabled": false
                         },
                         "DeliveryJobsEnterWulingCityCargo": {
-                            "enabled": true,
-                            "anchor": {
-                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsWuling",
-                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsRedistributionBidNextStep",
-                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsStopForOngoingDelivery",
-                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
-                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentWulingDepotNode"
-                            }
+                            "enabled": false
                         },
                         "DeliveryJobsCheckWulingCityCargo": {
                             "expected": [
@@ -1150,6 +1287,19 @@
                                 "화물 포장",
                                 "입찰 보기"
                             ]
+                        },
+                        "DeliveryJobsEnterWulingCityCargoAcceptOnly": {
+                            "enabled": true,
+                            "anchor": {
+                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsWuling",
+                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsRedistributionBidNextStep",
+                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentWulingDepotNode"
+                            }
+                        },
+                        "DeliveryJobsAcceptOnlyWuling": {
+                            "enabled": true
                         }
                     }
                 },
@@ -1262,6 +1412,27 @@
                                 "DeliveryJobsQuoteAction": "DeliveryJobsQuoteAcceptJobOnly",
                                 "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentWulingDepotNode"
                             }
+                        },
+                        "DeliveryJobsEnterWulingCityCargo": {
+                            "enabled": false
+                        },
+                        "DeliveryJobsEnterWulingCityCargoAcceptOnly": {
+                            "enabled": true,
+                            "anchor": {
+                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsWuling",
+                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsDecideWulingCityQuote",
+                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentWulingDepotNode"
+                            }
+                        },
+                        "DeliveryJobsAcceptOnlyWuling": {
+                            "enabled": true
+                        },
+                        "DeliveryJobsAutoDeliveryWulingCity": {
+                            "anchor": {
+                                "AutoDeliveryAfterSubmitGoods": "DeliveryJobsAcceptOnlyWulingLoop"
+                            }
                         }
                     }
                 },
@@ -1317,6 +1488,27 @@
                             "anchor": {
                                 "DeliveryJobsQuoteAction": "DeliveryJobsQuoteAcceptJobOnly",
                                 "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentWulingDepotNode"
+                            }
+                        },
+                        "DeliveryJobsEnterWulingCityCargo": {
+                            "enabled": false
+                        },
+                        "DeliveryJobsEnterWulingCityCargoAcceptOnly": {
+                            "enabled": true,
+                            "anchor": {
+                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsWuling",
+                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsDecideWulingCityQuote",
+                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentWulingDepotNode"
+                            }
+                        },
+                        "DeliveryJobsAcceptOnlyWuling": {
+                            "enabled": true
+                        },
+                        "DeliveryJobsAutoDeliveryWulingCity": {
+                            "anchor": {
+                                "AutoDeliveryAfterSubmitGoods": "DeliveryJobsAcceptOnlyWulingLoop"
                             }
                         }
                     }
@@ -1441,14 +1633,7 @@
                             "enabled": false
                         },
                         "DeliveryJobsEnterTestAreaCargo": {
-                            "enabled": true,
-                            "anchor": {
-                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsWuling",
-                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsRedistributionBidNextStep",
-                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsStopForOngoingDelivery",
-                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
-                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentWulingDepotNode"
-                            }
+                            "enabled": false
                         },
                         "DeliveryJobsCheckTestAreaCargo": {
                             "expected": [
@@ -1463,6 +1648,19 @@
                                 "화물 포장",
                                 "입찰 보기"
                             ]
+                        },
+                        "DeliveryJobsEnterTestAreaCargoAcceptOnly": {
+                            "enabled": true,
+                            "anchor": {
+                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsWuling",
+                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsRedistributionBidNextStep",
+                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentWulingDepotNode"
+                            }
+                        },
+                        "DeliveryJobsAcceptOnlyWuling": {
+                            "enabled": true
                         }
                     }
                 },
@@ -1575,6 +1773,27 @@
                                 "DeliveryJobsQuoteAction": "DeliveryJobsQuoteAcceptJobOnly",
                                 "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentWulingDepotNode"
                             }
+                        },
+                        "DeliveryJobsEnterTestAreaCargo": {
+                            "enabled": false
+                        },
+                        "DeliveryJobsEnterTestAreaCargoAcceptOnly": {
+                            "enabled": true,
+                            "anchor": {
+                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsWuling",
+                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsDecideTestAreaQuote",
+                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentWulingDepotNode"
+                            }
+                        },
+                        "DeliveryJobsAcceptOnlyWuling": {
+                            "enabled": true
+                        },
+                        "DeliveryJobsAutoDeliveryTestArea": {
+                            "anchor": {
+                                "AutoDeliveryAfterSubmitGoods": "DeliveryJobsAcceptOnlyWulingLoop"
+                            }
                         }
                     }
                 },
@@ -1630,6 +1849,27 @@
                             "anchor": {
                                 "DeliveryJobsQuoteAction": "DeliveryJobsQuoteAcceptJobOnly",
                                 "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentWulingDepotNode"
+                            }
+                        },
+                        "DeliveryJobsEnterTestAreaCargo": {
+                            "enabled": false
+                        },
+                        "DeliveryJobsEnterTestAreaCargoAcceptOnly": {
+                            "enabled": true,
+                            "anchor": {
+                                "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsWuling",
+                                "DeliveryJobsRedistributionBidAction": "DeliveryJobsDecideTestAreaQuote",
+                                "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+                                "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+                                "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentWulingDepotNode"
+                            }
+                        },
+                        "DeliveryJobsAcceptOnlyWuling": {
+                            "enabled": true
+                        },
+                        "DeliveryJobsAutoDeliveryTestArea": {
+                            "anchor": {
+                                "AutoDeliveryAfterSubmitGoods": "DeliveryJobsAcceptOnlyWulingLoop"
                             }
                         }
                     }

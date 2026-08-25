@@ -130,6 +130,17 @@ test("DeliveryJobs generated region loops cover every depot in stable order", ()
             "[JumpBack]SceneEnterMenuRegionalDevelopment",
         ]);
         assert.equal(pipeline[`DeliveryJobs${region.Id}Loop`].max_hit, undefined);
+        assert.equal(pipeline[`DeliveryJobsAcceptOnly${region.Id}`].enabled, false);
+        assert.equal(pipeline[`DeliveryJobsAcceptOnly${region.Id}`].max_hit, 1);
+        assert.deepEqual(pipeline[`DeliveryJobsAcceptOnly${region.Id}`].next, [
+            `DeliveryJobsAcceptOnly${region.Id}Loop`,
+        ]);
+        assert.deepEqual(pipeline[`DeliveryJobsAcceptOnly${region.Id}Loop`].next, [
+            ...region.Depots.map((depotId) => `[JumpBack]DeliveryJobsEnter${depotId}CargoAcceptOnly`),
+            "DeliveryJobsLoop",
+            "[JumpBack]SceneEnterMenuRegionalDevelopment",
+        ]);
+        assert.equal(pipeline[`DeliveryJobsAcceptOnly${region.Id}Loop`].max_hit, undefined);
         assert.deepEqual(pipeline[`DeliveryJobsIn${region.Id}LocalDepotNode`].all_of, [
             "InLocalDepotNode",
             `DeliveryJobsCheckLocalDepotNode${region.Depots[0]}Text`,
@@ -138,6 +149,16 @@ test("DeliveryJobs generated region loops cover every depot in stable order", ()
             "DeliveryJobsCargoFillToMax",
         ]);
     }
+});
+
+test("DeliveryJobs main loop schedules the accept-only phase after every region", () => {
+    const corePipeline = readGeneratedPipeline("DeliveryJobs.json");
+    assert.deepEqual(corePipeline.DeliveryJobsLoop.next, [
+        "DeliveryJobsAuto",
+        ...deliveryJobRegions.map((region) => `DeliveryJobs${region.Id}`),
+        ...deliveryJobRegions.map((region) => `DeliveryJobsAcceptOnly${region.Id}`),
+        "DeliveryJobsFinished",
+    ]);
 });
 
 test("DeliveryJobs leaves locked depot handling to SceneManager", () => {
@@ -169,6 +190,22 @@ test("DeliveryJobs generated depot nodes enter the shared transfer and cargo flo
             DeliveryJobsGoToDepot: depot.DepotScene,
         });
         assert.deepEqual(pipeline[`DeliveryJobsEnter${depot.Id}Cargo`].next, [
+            "DeliveryJobsPackCargo",
+        ]);
+        assert.equal(pipeline[`DeliveryJobsEnter${depot.Id}CargoAcceptOnly`].enabled, false);
+        assert.equal(pipeline[`DeliveryJobsEnter${depot.Id}CargoAcceptOnly`].max_hit, 1);
+        assert.deepEqual(pipeline[`DeliveryJobsEnter${depot.Id}CargoAcceptOnly`].all_of, [
+            `DeliveryJobsCheckLocalDepotNode${depot.Id}Text`,
+            `DeliveryJobsCheck${depot.Id}Cargo`,
+        ]);
+        assert.deepEqual(pipeline[`DeliveryJobsEnter${depot.Id}CargoAcceptOnly`].anchor, {
+            DeliveryJobsSelectPriorityItems: `DeliveryJobsSelectPriorityItems${depot.RegionId}`,
+            DeliveryJobsRedistributionBidAction: "DeliveryJobsRedistributionBidNextStep",
+            DeliveryJobsOngoingDeliveryAction: "DeliveryJobsSkipOngoingDelivery",
+            DeliveryJobsAfterAcceptJob: "DeliveryJobsDeliverQuickly",
+            DeliveryJobsGoToDepot: depot.DepotScene,
+        });
+        assert.deepEqual(pipeline[`DeliveryJobsEnter${depot.Id}CargoAcceptOnly`].next, [
             "DeliveryJobsPackCargo",
         ]);
         assert.deepEqual(pipeline[`DeliveryJobsReturnAndTransfer${depot.Id}`].custom_action_param.sub, [
@@ -400,12 +437,22 @@ test("DeliveryJobs ordinary depot modes override delivery and cargo behavior", (
         assert.equal(byName.PackCargoOnly.pipeline_override[cargoNode].anchor.DeliveryJobsGoToDepot, depot.DepotScene);
         assert.equal(byName.PackCargoOnly.pipeline_override[cargoCheckNode].expected.includes("查看报价"), false);
 
+        const acceptOnlyNode = `DeliveryJobsEnter${depot.Id}CargoAcceptOnly`;
         assert.equal(byName.AcceptJobOnly.pipeline_override[deliveryNode].enabled, false);
+        assert.equal(byName.AcceptJobOnly.pipeline_override[cargoNode].enabled, false);
+        assert.equal(byName.AcceptJobOnly.pipeline_override[cargoNode].anchor, undefined);
+        assert.equal(byName.AcceptJobOnly.pipeline_override[cargoCheckNode].expected.includes("查看报价"), true);
+        assert.equal(byName.AcceptJobOnly.pipeline_override[acceptOnlyNode].enabled, true);
         assert.equal(
-            byName.AcceptJobOnly.pipeline_override[cargoNode].anchor.DeliveryJobsOngoingDeliveryAction,
-            "DeliveryJobsStopForOngoingDelivery",
+            byName.AcceptJobOnly.pipeline_override[acceptOnlyNode].anchor.DeliveryJobsRedistributionBidAction,
+            "DeliveryJobsRedistributionBidNextStep",
         );
-        assert.equal(byName.AcceptJobOnly.pipeline_override[cargoNode].anchor.DeliveryJobsGoToDepot, depot.DepotScene);
+        assert.equal(
+            byName.AcceptJobOnly.pipeline_override[acceptOnlyNode].anchor.DeliveryJobsOngoingDeliveryAction,
+            "DeliveryJobsSkipOngoingDelivery",
+        );
+        assert.equal(byName.AcceptJobOnly.pipeline_override[acceptOnlyNode].anchor.DeliveryJobsGoToDepot, depot.DepotScene);
+        assert.equal(byName.AcceptJobOnly.pipeline_override[`DeliveryJobsAcceptOnly${depot.RegionId}`].enabled, true);
         assert.equal(byName.AcceptJobOnly.option, undefined);
 
         assert.deepEqual(byName.Disabled.pipeline_override, {
@@ -615,6 +662,35 @@ test("DeliveryJobs quote branches share actions with branch-specific defaults", 
                 quoteAction.cases.map((mode) => mode.pipeline_override[comparisonNode].anchor),
                 expectedAnchors,
             );
+
+            const acceptOnlyCase = quoteAction.cases.find((mode) => mode.name === "AcceptJobOnly");
+            const acceptOnlyNode = `DeliveryJobsEnter${depot.Id}CargoAcceptOnly`;
+            assert.equal(acceptOnlyCase.pipeline_override[`DeliveryJobsEnter${depot.Id}Cargo`].enabled, false);
+            assert.equal(acceptOnlyCase.pipeline_override[acceptOnlyNode].enabled, true);
+            assert.equal(
+                acceptOnlyCase.pipeline_override[acceptOnlyNode].anchor.DeliveryJobsRedistributionBidAction,
+                `DeliveryJobsDecide${depot.Id}Quote`,
+            );
+            assert.equal(
+                acceptOnlyCase.pipeline_override[acceptOnlyNode].anchor.DeliveryJobsOngoingDeliveryAction,
+                "DeliveryJobsSkipOngoingDelivery",
+            );
+            assert.equal(acceptOnlyCase.pipeline_override[`DeliveryJobsAcceptOnly${depot.RegionId}`].enabled, true);
+            if (depot.AutoDeliverySupported) {
+                assert.deepEqual(acceptOnlyCase.pipeline_override[`DeliveryJobsAutoDelivery${depot.Id}`].anchor, {
+                    AutoDeliveryAfterSubmitGoods: `DeliveryJobsAcceptOnly${depot.RegionId}Loop`,
+                });
+            } else {
+                assert.equal(acceptOnlyCase.pipeline_override[`DeliveryJobsAutoDelivery${depot.Id}`], undefined);
+            }
+
+            for (const mode of [
+                "Transfer",
+                "DoNotAccept",
+            ]) {
+                const untouchedCase = quoteAction.cases.find((item) => item.name === mode);
+                assert.equal(untouchedCase.pipeline_override[acceptOnlyNode], undefined);
+            }
         }
     }
 });

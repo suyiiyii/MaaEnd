@@ -23,6 +23,8 @@
             "DeliveryJobsAuto",
             "DeliveryJobsValleyIV",
             "DeliveryJobsWuling",
+            "DeliveryJobsAcceptOnlyValleyIV",
+            "DeliveryJobsAcceptOnlyWuling",
             "DeliveryJobsFinished"
         ]
     },

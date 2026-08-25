@@ -200,6 +200,35 @@
             "DeliveryJobsPackCargo"
         ]
     },
+    // 仅接取会占用全局唯一的接单位，导致后续需要接单的仓储节点全部无法处理（#5018）。
+    // 仅接取类配置不走 DeliveryJobsEnterTestAreaCargo，而是启用本节点，
+    // 在所有地区常规处理完成后的“仅接取阶段”统一执行。
+    "DeliveryJobsEnterTestAreaCargoAcceptOnly": {
+        "desc": "仅接取阶段：进入试验园区货物",
+        "enabled": false,
+        "max_hit": 1,
+        "recognition": "And",
+        "all_of": [
+            "DeliveryJobsCheckLocalDepotNodeTestAreaText",
+            "DeliveryJobsCheckTestAreaCargo"
+        ],
+        "box_index": 1,
+        "pre_delay": 0,
+        "action": "Click",
+        "anchor": {
+            "DeliveryJobsSelectPriorityItems": "DeliveryJobsSelectPriorityItemsWuling",
+            "DeliveryJobsRedistributionBidAction": "DeliveryJobsRedistributionBidNextStep",
+            // 仅接取阶段内接单位被占（本轮已接过单或此前遗留）时跳过而不是停止任务
+            "DeliveryJobsOngoingDeliveryAction": "DeliveryJobsSkipOngoingDelivery",
+            "DeliveryJobsAfterAcceptJob": "DeliveryJobsDeliverQuickly",
+            "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentWulingDepotNode"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "DeliveryJobsPackCargo"
+        ]
+    },
     "DeliveryJobsDecideTestAreaQuote": {
         "desc": "按报价决定如何处理试验园区的货物",
         "pre_delay": 0,

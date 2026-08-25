@@ -12,4 +12,9 @@ export default deliveryJobRegions.map((region) => ({
         "DeliveryJobsLoop",
         "[JumpBack]SceneEnterMenuRegionalDevelopment",
     ]),
+    AcceptOnlyLoopNext: rawJson([
+        ...region.Depots.map((depotId) => `[JumpBack]DeliveryJobsEnter${depotId}CargoAcceptOnly`),
+        "DeliveryJobsLoop",
+        "[JumpBack]SceneEnterMenuRegionalDevelopment",
+    ]),
 }));

@@ -70,6 +70,23 @@ function buildModeOverride(depot, {deliveryEnabled, cargoEnabled, cargoExpected,
     return pipelineOverride;
 }
 
+// 仅接取会占用全局唯一的接单位，导致后续需要接单的仓储节点全部无法处理（#5018）。
+// 仅接取类配置改为启用仓储节点的“仅接取阶段”入口，在所有地区常规处理完成后统一执行；
+// 阶段内接单位被占时跳过而不是停止任务。
+// ponytail: 仅接取阶段内按仓储节点字典序执行；多个仅接取节点争抢同一接单位时只有第一个能接到，
+// 如需按报价优先等更精细的阶段内排序再拆分入口。
+function buildAcceptOnlyPhaseOverride(depot, bidAction) {
+    return {
+        [`DeliveryJobsEnter${depot.Id}CargoAcceptOnly`]: {
+            enabled: true,
+            anchor: buildCargoAnchor(depot, bidAction, "DeliveryJobsSkipOngoingDelivery"),
+        },
+        [`DeliveryJobsAcceptOnly${depot.RegionId}`]: {
+            enabled: true,
+        },
+    };
+}
+
 function buildDepotOption(depot) {
     return {
         type: "select",
@@ -114,12 +131,16 @@ function buildDepotOption(depot) {
             {
                 name: "AcceptJobOnly",
                 label: "$task.DeliveryJobs.DepotAction.AcceptJobOnly",
-                pipeline_override: buildModeOverride(depot, {
-                    deliveryEnabled: false,
-                    cargoEnabled: true,
-                    cargoExpected: ALL_CARGO_EXPECTED,
-                    bidAction: "DeliveryJobsRedistributionBidNextStep",
-                }),
+                pipeline_override: {
+                    ...buildModeOverride(depot, {
+                        deliveryEnabled: false,
+                        cargoEnabled: false,
+                    }),
+                    [`DeliveryJobsCheck${depot.Id}Cargo`]: {
+                        expected: ALL_CARGO_EXPECTED,
+                    },
+                    ...buildAcceptOnlyPhaseOverride(depot, "DeliveryJobsRedistributionBidNextStep"),
+                },
             },
             {
                 name: "PackCargoOnly",
@@ -230,6 +251,8 @@ function buildQuoteActionOption(depot, {comparison, label, description, defaultC
             {
                 name: "AcceptJobOnly",
                 label: "$task.DeliveryJobs.QuoteAction.AcceptJobOnly",
+                // 任一分支选择仅接取时，本仓储节点可能以持有接单位收尾，
+                // 因此整个节点换到仅接取阶段执行（覆盖父级 ByQuote 启用的常规入口）
                 pipeline_override: {
                     [comparisonNode]: {
                         anchor: {
@@ -237,6 +260,20 @@ function buildQuoteActionOption(depot, {comparison, label, description, defaultC
                             DeliveryJobsGoToDepot: depot.DepotScene,
                         },
                     },
+                    [`DeliveryJobsEnter${depot.Id}Cargo`]: {
+                        enabled: false,
+                    },
+                    ...buildAcceptOnlyPhaseOverride(depot, `DeliveryJobsDecide${depot.Id}Quote`),
+                    // 另一分支若是全自动送货，送货完成后回到仅接取阶段循环而不是常规区域循环
+                    ...(depot.AutoDeliverySupported
+                        ? {
+                              [`DeliveryJobsAutoDelivery${depot.Id}`]: {
+                                  anchor: {
+                                      AutoDeliveryAfterSubmitGoods: `DeliveryJobsAcceptOnly${depot.RegionId}Loop`,
+                                  },
+                              },
+                          }
+                        : {}),
                 },
             },
             {

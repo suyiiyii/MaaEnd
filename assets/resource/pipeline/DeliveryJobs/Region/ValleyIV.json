@@ -57,6 +57,49 @@
             "[JumpBack]SceneEnterMenuRegionalDevelopment"
         ]
     },
+    // 仅接取阶段：主循环在所有地区常规处理完成后才会尝试本节点（#5018）。
+    // 任一仓储节点配置为仅接取（含按报价分支选仅接取）时由任务选项启用。
+    "DeliveryJobsAcceptOnlyValleyIV": {
+        "desc": "四号谷地仅接取阶段，所有地区常规处理完成后统一接单",
+        "enabled": false,
+        "max_hit": 1,
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneEnterMenuRegionalDevelopmentValleyIV"
+            ]
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "DeliveryJobsAcceptOnlyValleyIVLoop"
+        ]
+    },
+    "DeliveryJobsAcceptOnlyValleyIVLoop": {
+        "desc": "四号谷地仅接取阶段主循环",
+        "pre_delay": 0,
+        "action": "Custom",
+        "custom_action": "SubTask",
+        "custom_action_param": {
+            "sub": [
+                "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
+            ]
+        },
+        "anchor": {
+            "DeliveryJobsGoToDepot": "SceneEnterMenuRegionalDevelopmentValleyIVDepotNode"
+        },
+        "post_delay": 0,
+        "rate_limit": 0,
+        "next": [
+            "[JumpBack]DeliveryJobsEnterOriginiumScienceParkCargoAcceptOnly",
+            "[JumpBack]DeliveryJobsEnterOriginLodespringCargoAcceptOnly",
+            "[JumpBack]DeliveryJobsEnterPowerPlateauCargoAcceptOnly",
+            "DeliveryJobsLoop",
+            "[JumpBack]SceneEnterMenuRegionalDevelopment"
+        ]
+    },
     "DeliveryJobsSelectPriorityItemsValleyIV": {
         "desc": "四号谷地未启用指定货物优先级，使用游戏默认填充至满",
         "pre_delay": 0,
